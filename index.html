@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eye-Care Document Reader - อ่านเอกสารและเปลี่ยนสีพื้นหลังถนอมสายตา</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+    }
+    .canvas-container {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-base sm:text-lg leading-tight text-slate-800">Eye-Care Reader</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">เปลี่ยนสีพื้นหลังเอกสารเพื่อถนอมสายตา (ประมวลผลบนเครื่อง 100%)</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnSample" class="px-3 py-1.5 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+        ลองเอกสารตัวอย่าง
+      </button>
+      <label for="fileInput" class="cursor-pointer px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition flex items-center gap-1.5">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <span>นำเข้าไฟล์ PDF / รูปภาพ</span>
+      </label>
+      <input type="file" id="fileInput" accept=".pdf,image/png,image/jpeg,image/jpg,image/webp" class="hidden" />
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+    
+    <!-- Left Sidebar Controls -->
+    <aside id="sidebar" class="w-full md:w-80 bg-white border-b md:border-b-0 md:border-r border-slate-200 p-4 overflow-y-auto shrink-0 flex flex-col gap-5 max-h-[45vh] md:max-h-none">
+      
+      <!-- Color Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">โทนสีพื้นหลังถนอมสายตา</span>
+          <span id="currentHexBadge" class="text-xs font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">#CCE8CF</span>
+        </div>
+        
+        <div id="presetGrid" class="grid grid-cols-2 gap-2">
+          <button data-color="#CCE8CF" class="color-preset active-preset flex items-center gap-2 p-2 rounded-xl border-2 border-emerald-600 bg-emerald-50/40 text-left transition">
+            <span class="w-6 h-6 rounded-full border border-slate-300 shrink-0" style="background-color: #CCE8CF;"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">เขียวถนอมสายตา</div>
+              <div class="text-[10px] text-slate-500 truncate">มาตรฐานแนะนำ</div>
+            </div>
+          </button>
+
+          <button data-color="#E3EDCD" class="color-preset flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-slate-300 text-left transition">
+            <span class="w-6 h-6 rounded-full border border-slate-300 shrink-0" style="background-color: #E3EDCD;"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">เขียวใบตองอ่อน</div>
+              <div class="text-[10px] text-slate-500 truncate">นุ่มนวล สบายตา</div>
+            </div>
+          </button>
+
+          <button data-color="#F5F1E3" class="color-preset flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-slate-300 text-left transition">
+            <span class="w-6 h-6 rounded-full border border-slate-300 shrink-0" style="background-color: #F5F1E3;"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">กระดาษถนอมสายตา</div>
+              <div class="text-[10px] text-slate-500 truncate">โทนครีมอบอุ่น</div>
+            </div>
+          </button>
+
+          <button data-color="#FFFFFF" class="color-preset flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-slate-300 text-left transition">
+            <span class="w-6 h-6 rounded-full border border-slate-300 shrink-0" style="background-color: #FFFFFF;"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">สีขาวต้นฉบับ</div>
+              <div class="text-[10px] text-slate-500 truncate">ไม่ปรับแต่งสี</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Custom Hex Color Input -->
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">กำหนดรหัสสีเอง (Hex Code):</label>
+          <div class="flex items-center gap-2">
+            <input type="color" id="nativeColorPicker" value="#CCE8CF" class="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white shrink-0" />
+            <input type="text" id="hexInput" value="#CCE8CF" maxlength="7" placeholder="#CCE8CF" class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-500 uppercase" />
+            <button id="btnAddColor" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg shrink-0 transition">
+              เพิ่มสี
+            </button>
+          </div>
+          <!-- Saved Custom Colors -->
+          <div id="customColorsContainer" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="space-y-3 pt-2 border-t border-slate-100">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-slate-600">ความเข้มของสีพื้นหลัง (Tint Intensity)</span>
+            <span id="tintValue" class="font-semibold text-emerald-700">100%</span>
+          </div>
+          <input type="range" id="tintSlider" min="0" max="100" value="100" class="w-full accent-emerald-600 cursor-pointer" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-slate-600">ลดแสงจ้า / ความสว่าง (Brightness)</span>
+            <span id="brightnessValue" class="font-semibold text-emerald-700">100%</span>
+          </div>
+          <input type="range" id="brightnessSlider" min="50" max="110" value="100" class="w-full accent-emerald-600 cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Page & Zoom Controls -->
+      <div class="space-y-2.5 pt-2 border-t border-slate-100">
+        <span class="block text-xs font-bold uppercase tracking-wider text-slate-500">จัดการหน้าและการแสดงผล</span>
+        
+        <div id="pdfNav" class="hidden items-center justify-between bg-slate-100 p-1.5 rounded-lg">
+          <button id="prevPage" class="px-2.5 py-1 bg-white rounded shadow-sm text-xs font-medium hover:bg-slate-50 disabled:opacity-40">◀ ก่อนหน้า</button>
+          <span id="pageInfo" class="text-xs font-semibold text-slate-700">หน้า 1 / 1</span>
+          <button id="nextPage" class="px-2.5 py-1 bg-white rounded shadow-sm text-xs font-medium hover:bg-slate-50 disabled:opacity-40">ถัดไป ▶</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="zoomOut" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition">- ย่อ</button>
+          <span id="zoomLevel" class="text-xs font-mono text-slate-600 w-12 text-center">100%</span>
+          <button id="zoomIn" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition">+ ขยาย</button>
+        </div>
+      </div>
+
+      <!-- Export Button -->
+      <div class="mt-auto pt-2">
+        <button id="btnDownload" disabled class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>บันทึกหน้านี้เป็นรูปภาพ (PNG)</span>
+        </button>
+        <p class="text-[11px] text-slate-400 text-center mt-1.5">ใช้เทคนิค Multiply Blending ตัวอักษรคมชัดไม่เบลอ</p>
+      </div>
+    </aside>
+
+    <!-- Main Viewer Area -->
+    <main id="dropZone" class="flex-1 canvas-container relative overflow-auto flex items-center justify-center p-4 sm:p-8">
+      
+      <!-- Empty State -->
+      <div id="emptyState" class="bg-white/90 backdrop-blur-sm border-2 border-dashed border-slate-300 rounded-2xl p-8 max-w-md w-full text-center shadow-sm">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 mb-1">นำเข้าไฟล์เอกสารเพื่อเริ่มต้น</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-5">เลือกไฟล์ PDF หรือไฟล์รูปภาพ (JPG, PNG) ระบบจะเปลี่ยนพื้นหลังเป็นสีเขียวอ่อนถนอมสายตาให้อัตโนมัติ</p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <label for="fileInput" class="cursor-pointer px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+            เลือกไฟล์จากเครื่อง
+          </label>
+          <button id="btnSampleCenter" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl transition">
+            เปิดเอกสารตัวอย่าง
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div id="loadingIndicator" class="hidden flex-col items-center gap-2 bg-white px-6 py-4 rounded-xl shadow-md border border-slate-200">
+        <div class="w-7 h-7 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+        <span class="text-xs font-semibold text-slate-700">กำลังโหลดหน้าเอกสาร...</span>
+      </div>
+
+      <!-- Document Canvas Wrapper -->
+      <div id="canvasWrapper" class="hidden shadow-xl rounded-sm overflow-hidden bg-white transition-transform duration-150 origin-top">
+        <canvas id="outputCanvas" class="block max-w-none"></canvas>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    // Configure PDF.js without strict worker issues on mobile/Safari
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // State
+    let currentColor = '#CCE8CF';
+    let tintIntensity = 1.0;
+    let brightness = 1.0;
+    let zoomScale = 1.0;
+
+    let pdfDoc = null;
+    let currentPage = 1;
+    let totalPages = 1;
+    let sourceCanvas = document.createElement('canvas'); // Holds original un-tinted render
+    let hasDocument = false;
+
+    // Elements
+    const fileInput = document.getElementById('fileInput');
+    const emptyState = document.getElementById('emptyState');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const canvasWrapper = document.getElementById('canvasWrapper');
+    const outputCanvas = document.getElementById('outputCanvas');
+    const outCtx = outputCanvas.getContext('2d');
+
+    const hexInput = document.getElementById('hexInput');
+    const nativeColorPicker = document.getElementById('nativeColorPicker');
+    const currentHexBadge = document.getElementById('currentHexBadge');
+    const customColorsContainer = document.getElementById('customColorsContainer');
+
+    const tintSlider = document.getElementById('tintSlider');
+    const tintValue = document.getElementById('tintValue');
+    const brightnessSlider = document.getElementById('brightnessSlider');
+    const brightnessValue = document.getElementById('brightnessValue');
+
+    const pdfNav = document.getElementById('pdfNav');
+    const prevPageBtn = document.getElementById('prevPage');
+    const nextPageBtn = document.getElementById('nextPage');
+    const pageInfo = document.getElementById('pageInfo');
+
+    const zoomInBtn = document.getElementById('zoomIn');
+    const zoomOutBtn = document.getElementById('zoomOut');
+    const zoomLevel = document.getElementById('zoomLevel');
+    const btnDownload = document.getElementById('btnDownload');
+
+    // Load saved custom colors
+    let savedColors = JSON.parse(localStorage.getItem('eyecare_custom_colors') || '[]');
+    renderCustomColors();
+
+    // Render tinted output from sourceCanvas
+    function applyTintEffect() {
+      if (!hasDocument) return;
+
+      outputCanvas.width = sourceCanvas.width;
+      outputCanvas.height = sourceCanvas.height;
+
+      // 1. Draw base white background
+      outCtx.globalCompositeOperation = 'source-over';
+      outCtx.filter = `brightness(${brightness * 100}%)`;
+      outCtx.fillStyle = '#FFFFFF';
+      outCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+
+      // 2. Draw original document
+      outCtx.drawImage(sourceCanvas, 0, 0);
+      outCtx.filter = 'none';
+
+      // 3. Apply Eye-Care Tint using Multiply blend mode
+      if (currentColor.toUpperCase() !== '#FFFFFF' && tintIntensity > 0) {
+        outCtx.save();
+        outCtx.globalCompositeOperation = 'multiply';
+        outCtx.globalAlpha = tintIntensity;
+        outCtx.fillStyle = currentColor;
+        outCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+        outCtx.restore();
+      }
+    }
+
+    function setActiveColor(hex) {
+      if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+      currentColor = hex.toUpperCase();
+      hexInput.value = currentColor;
+      nativeColorPicker.value = currentColor;
+      currentHexBadge.textContent = currentColor;
+
+      document.querySelectorAll('.color-preset').forEach(btn => {
+        if (btn.dataset.color.toUpperCase() === currentColor) {
+          btn.classList.add('border-2', 'border-emerald-600', 'bg-emerald-50/40');
+          btn.classList.remove('border', 'border-slate-200');
+        } else {
+          btn.classList.remove('border-2', 'border-emerald-600', 'bg-emerald-50/40');
+          btn.classList.add('border', 'border-slate-200');
+        }
+      });
+
+      applyTintEffect();
+    }
+
+    // Preset clicks
+    document.querySelectorAll('.color-preset').forEach(btn => {
+      btn.addEventListener('click', () => setActiveColor(btn.dataset.color));
+    });
+
+    // Custom color controls
+    nativeColorPicker.addEventListener('input', (e) => setActiveColor(e.target.value));
+    hexInput.addEventListener('input', (e) => {
+      let val = e.target.value.trim();
+      if (!val.startsWith('#')) val = '#' + val;
+      if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+        setActiveColor(val);
+      }
+    });
+
+    document.getElementById('btnAddColor').addEventListener('click', () => {
+      let val = hexInput.value.trim().toUpperCase();
+      if (!val.startsWith('#')) val = '#' + val;
+      if (!/^#[0-9A-F]{6}$/.test(val)) {
+        alert('กรุณากรอกรหัสสี Hex ให้ถูกต้อง เช่น #D4EDDA');
+        return;
+      }
+      setActiveColor(val);
+      if (!savedColors.includes(val)) {
+        savedColors.push(val);
+        localStorage.setItem('eyecare_custom_colors', JSON.stringify(savedColors));
+        renderCustomColors();
+      }
+    });
+
+    function renderCustomColors() {
+      customColorsContainer.innerHTML = '';
+      savedColors.forEach(color => {
+        const chip = document.createElement('button');
+        chip.className = 'flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-mono';
+        chip.innerHTML = `<span class="w-3 h-3 rounded-full border border-slate-400" style="background:${color}"></span><span>${color}</span>`;
+        chip.addEventListener('click', () => setActiveColor(color));
+        customColorsContainer.appendChild(chip);
+      });
+    }
+
+    // Sliders
+    tintSlider.addEventListener('input', (e) => {
+      tintIntensity = e.target.value / 100;
+      tintValue.textContent = `${e.target.value}%`;
+      applyTintEffect();
+    });
+
+    brightnessSlider.addEventListener('input', (e) => {
+      brightness = e.target.value / 100;
+      brightnessValue.textContent = `${e.target.value}%`;
+      applyTintEffect();
+    });
+
+    // Zoom
+    function updateZoom() {
+      zoomLevel.textContent = `${Math.round(zoomScale * 100)}%`;
+      canvasWrapper.style.transform = `scale(${zoomScale})`;
+    }
+    zoomInBtn.addEventListener('click', () => {
+      if (zoomScale < 2.5) { zoomScale += 0.15; updateZoom(); }
+    });
+    zoomOutBtn.addEventListener('click', () => {
+      if (zoomScale > 0.4) { zoomScale -= 0.15; updateZoom(); }
+    });
+
+    // Show Document State
+    function showViewer() {
+      emptyState.classList.add('hidden');
+      loadingIndicator.classList.add('hidden');
+      canvasWrapper.classList.remove('hidden');
+      btnDownload.disabled = false;
+      hasDocument = true;
+      applyTintEffect();
+    }
+
+    // Generate Sample Document
+    function loadSampleDocument() {
+      pdfDoc = null;
+      pdfNav.classList.add('hidden');
+      pdfNav.classList.remove('flex');
+
+      const w = 794; // A4 width at 96 DPI
+      const h = 1123;
+      sourceCanvas.width = w;
+      sourceCanvas.height = h;
+      const ctx = sourceCanvas.getContext('2d');
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 28px Sarabun, sans-serif';
+      ctx.fillText('เอกสารตัวอย่าง: การดูแลสุขภาพดวงตาขณะอ่านหนังสือ', 60, 90);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '16px Sarabun, sans-serif';
+      ctx.fillText('ทดสอบการเปลี่ยนพื้นหลังสีขาวสว่างจ้า เป็นโทนสีเขียวอ่อนถนอมสายตา (#CCE8CF)', 60, 125);
+
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.beginPath();
+      ctx.moveTo(60, 145);
+      ctx.lineTo(w - 60, 145);
+      ctx.stroke();
+
+      const paragraphs = [
+        '1. ลดแสงสะท้อนจากหน้าจอ: การจ้องหน้าจอพื้นหลังสีขาวล้วนเป็นเวลานานทำให้กล้ามเนื้อตา',
+        'ทำงานหนักและเกิดอาการตาล้า (Computer Vision Syndrome) การปรับพื้นหลังเป็นสีเขียวอ่อน',
+        'หรือสีครีมอบอุ่นช่วยลดความต่างของแสงและทำให้สบายตามากยิ่งขึ้น',
+        '',
+        '2. หลักการ 20-20-20: ทุกๆ การทำงานหน้าจอ 20 นาที ควรละสายตาไปมองวัตถุที่อยู่ห่างออกไป',
+        'อย่างน้อย 20 ฟุต เป็นเวลาอย่างน้อย 20 วินาที เพื่อผ่อนคลายกล้ามเนื้อตา',
+        '',
+        '3. ทดลองปรับแต่งแถบเครื่องมือด้านซ้าย:',
+        '   • เลือกโทนสีเขียวถนอมสายตา (#CCE8CF) หรือเขียวใบตองอ่อน (#E3EDCD)',
+        '   • พิมพ์รหัสสี Hex Code ที่ต้องการเองแล้วกดปุ่ม "เพิ่มสี" เพื่อบันทึกไว้ใช้งาน',
+        '   • ปรับแถบความเข้มของสีพื้นหลังและความสว่างให้เหมาะกับสภาพแสงในห้อง'
+      ];
+
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '18px Sarabun, sans-serif';
+      let y = 195;
+      paragraphs.forEach(line => {
+        ctx.fillText(line, 60, y);
+        y += 34;
+      });
+
+      showViewer();
+    }
+
+    document.getElementById('btnSample').addEventListener('click', loadSampleDocument);
+    document.getElementById('btnSampleCenter').addEventListener('click', loadSampleDocument);
+
+    // Render PDF Page
+    async function renderPDFPage(pageNum) {
+      if (!pdfDoc) return;
+      loadingIndicator.classList.remove('hidden');
+      loadingIndicator.classList.add('flex');
+
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.8 });
+        sourceCanvas.width = viewport.width;
+        sourceCanvas.height = viewport.height;
+
+        const renderContext = {
+          canvasContext: sourceCanvas.getContext('2d'),
+          viewport: viewport
+        };
+        await page.render(renderContext).promise;
+
+        pageInfo.textContent = `หน้า ${currentPage} / ${totalPages}`;
+        prevPageBtn.disabled = currentPage <= 1;
+        nextPageBtn.disabled = currentPage >= totalPages;
+
+        showViewer();
+      } catch (err) {
+        console.error(err);
+        alert('เกิดข้อผิดพลาดในการแสดงผลหน้า PDF: ' + err.message);
+        loadingIndicator.classList.add('hidden');
+      }
+    }
+
+    prevPageBtn.addEventListener('click', () => {
+      if (currentPage > 1) { currentPage--; renderPDFPage(currentPage); }
+    });
+    nextPageBtn.addEventListener('click', () => {
+      if (currentPage < totalPages) { currentPage++; renderPDFPage(currentPage); }
+    });
+
+    // Handle File Upload
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      emptyState.classList.add('hidden');
+      canvasWrapper.classList.add('hidden');
+      loadingIndicator.classList.remove('hidden');
+      loadingIndicator.classList.add('flex');
+
+      const fileType = file.type;
+      const fileName = file.name.toLowerCase();
+
+      if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const loadingTask = pdfjsLib.getDocument({
+            data: arrayBuffer,
+            disableWorker: true // Prevents worker blocking on iPad/Safari
+          });
+          pdfDoc = await loadingTask.promise;
+          totalPages = pdfDoc.numPages;
+          currentPage = 1;
+
+          pdfNav.classList.remove('hidden');
+          pdfNav.classList.add('flex');
+          await renderPDFPage(currentPage);
+        } catch (err) {
+          console.error(err);
+          alert('ไม่สามารถเปิดไฟล์ PDF นี้ได้ กรุณาลองเปิดลิงก์ผ่านแอป Safari หรือลองไฟล์อื่นครับ');
+          loadingIndicator.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+        }
+      } else if (fileType.startsWith('image/')) {
+        pdfDoc = null;
+        pdfNav.classList.add('hidden');
+        pdfNav.classList.remove('flex');
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            sourceCanvas.width = img.width;
+            sourceCanvas.height = img.height;
+            const ctx = sourceCanvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            showViewer();
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        alert('รองรับเฉพาะไฟล์ PDF และไฟล์รูปภาพ (JPG, PNG) ครับ');
+        loadingIndicator.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+      }
+
+      // Reset input so same file can be re-selected
+      fileInput.value = '';
+    });
+
+    // Download Result
+    btnDownload.addEventListener('click', () => {
+      if (!hasDocument) return;
+      const link = document.createElement('a');
+      link.download = `eyecare-doc-${currentColor.replace('#', '')}.png`;
+      link.href = outputCanvas.toDataURL('image/png');
+      link.click();
+    });
+  </script>
+</body>
+</html>
